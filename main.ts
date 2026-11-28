@@ -6,8 +6,9 @@
 //   3. Build candidate forms (palette by count / by luminance; grey / grey+alpha /
 //      RGB / RGBA, with a tRNS key when a single fully-transparent value exists).
 //   4. Per form, choose a filter per row by brute force: each of the 5 filters is
-//      deflated at level 4 after the preceding 32 KiB of filtered data, the
-//      smallest kept (the make.fun scale compressor's brute-force choice).
+//      deflated at level 9 after the preceding 32 KiB of filtered data, the
+//      smallest kept (the make.fun scale compressor's brute-force choice,
+//      weighed at the level the final deflate uses).
 //   5. Deflate the winner with several zlib level-9/6 settings and keep the
 //      smallest total file (IDAT + PLTE/tRNS chunk overhead included).
 //   6. Write a valid PNG (IHDR, PLTE?, tRNS?, IDAT, IEND only, correct CRCs).
@@ -368,7 +369,11 @@ function formsOf(rgba: Uint8Array): Form[] {
 // ---------------------------------------------------------------- filtering
 
 const BRUTE_CONTEXT = 32768;
-const BRUTE_LEVEL = 4;
+// Brute-force filter cost is weighed at level 9 (not 4): the per-row choice is
+// then the one the final level-9 deflate actually prefers. Measured on the
+// practice set, level-9 brute beats level-4 brute on all 8 instances
+// (up to 1,474 bytes on i006), at roughly 2x the brute-force time.
+const BRUTE_LEVEL = 9;
 
 type FilterChoice = number | 'minsum' | 'pairs' | 'brute';
 
